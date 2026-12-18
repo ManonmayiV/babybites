@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import BabyFace from '../components/BabyFace';
 import SiteHeader from '../components/SiteHeader';
 
 export default function AboutPage() {
@@ -9,6 +10,11 @@ export default function AboutPage() {
       <div className="max-w-3xl mx-auto px-4 pb-16">
         {/* Hero */}
         <section className="text-center mb-16 pt-10">
+          <div className="mb-5 flex items-end justify-center gap-3">
+            <BabyFace label="Smiling baby" tone="light" hair="#7a4b2a" onesie="#a8dadc" size={90}/>
+            <BabyFace label="Baby with a bottle" tone="brown" hair="#2b1d16" mood="bottle" onesie="#ffb4a2" size={110} delay={400}/>
+            <BabyFace label="Sleepy baby" tone="deep" hair="#1c1410" mood="sleepy" onesie="#ffe29a" size={90} delay={800}/>
+          </div>
           <h1 className="text-4xl sm:text-5xl font-extrabold leading-tight tracking-tight text-slate-900 mb-4">
             Never Stress About Baby Food on the Road Again
           </h1>

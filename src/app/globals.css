@@ -36,3 +36,10 @@ html { scroll-behavior: smooth; }
   .rise { animation: none; }
   html { scroll-behavior: auto; }
 }
+
+@keyframes bob {
+  0%, 100% { transform: translateY(0) rotate(-2deg); }
+  50% { transform: translateY(-8px) rotate(2deg); }
+}
+.baby-bob { animation: bob 3.2s ease-in-out infinite; }
+@media (prefers-reduced-motion: reduce) { .baby-bob { animation: none; } }

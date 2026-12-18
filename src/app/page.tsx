@@ -1,6 +1,8 @@
 'use client';
 import { useState, useMemo } from 'react';
 import Link from 'next/link';
+import BabyFace from './components/BabyFace';
+import { useSound } from './components/SoundProvider';
 import SiteHeader from './components/SiteHeader';
 
 type AllergyKey = 'dairy'|'egg'|'wheat'|'soy'|'peanut'|'treeNut'|'fish'|'shellfish'|'sesame';
@@ -55,8 +57,9 @@ const allergen=(k:AllergyKey)=>ALLERGIES.find(x=>x.key===k)!;
 const venueType=(t:VenueType)=>VENUE_TYPES.find(v=>v.value===t)!;
 
 function Chip({on,tone,onClick,children}:{on:boolean;tone:'red'|'green'|'brand';onClick:()=>void;children:React.ReactNode}){
+  const {play}=useSound();
   const onCls={red:'border-red-400 bg-red-50 text-red-700',green:'border-emerald-500 bg-emerald-50 text-emerald-800',brand:'border-brand-500 bg-brand-50 text-brand-700'}[tone];
-  return<button type="button" aria-pressed={on} onClick={onClick} className={`flex items-center gap-2 rounded-xl border-2 px-3.5 py-2.5 text-sm font-semibold transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-500 ${on?onCls:'border-slate-200 bg-white text-slate-600 hover:border-slate-300'}`}>{children}</button>;
+  return<button type="button" aria-pressed={on} onClick={()=>{play('pop');onClick();}} className={`flex items-center gap-2 rounded-xl border-2 px-3.5 py-2.5 text-sm font-semibold transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-500 ${on?onCls:'border-slate-200 bg-white text-slate-600 hover:border-slate-300'}`}>{children}</button>;
 }
 
 function Step({n,title,children}:{n:number;title:string;children:React.ReactNode}){
@@ -67,6 +70,7 @@ function Step({n,title,children}:{n:number;title:string;children:React.ReactNode
 }
 
 export default function Home(){
+  const {play}=useSound();
   const [step,setStep]=useState<'plan'|'results'>('plan');
   const [origin,setOrigin]=useState('Seattle, WA');
   const [destination,setDestination]=useState('Portland, OR');
@@ -84,7 +88,7 @@ export default function Home(){
   }).sort((a,b)=>b.babyScore-a.babyScore||b.parentVerifications-a.parentVerifications),[venueTypes,maxDetour,ageGroup,selectedAllergies]);
   const smartPick=filtered[0]||null;
   const hidden=VENUES.length-filtered.length;
-  const go=()=>{setStep('results');window.scrollTo({top:0});};
+  const go=()=>{play('coo');setStep('results');window.scrollTo({top:0});};
 
   if(step==='results'){
     return(
@@ -93,6 +97,7 @@ export default function Home(){
         <div className="mx-auto max-w-3xl px-5 pb-20">
           <button onClick={()=>setStep('plan')} className="mb-5 text-sm font-semibold text-brand-700 hover:underline">← Edit trip</button>
           <div className="rise mb-6 rounded-2xl bg-slate-900 p-6 text-white">
+            <div className="float-right -mt-2 ml-3"><BabyFace label="Happy baby" tone="tan" hair="#3b2a20" onesie="#ffb4a2" size={72}/></div>
             <p className="text-sm text-slate-300">{AGE_OPTIONS.find(a=>a.value===ageGroup)!.label} · up to {maxDetour} min detour</p>
             <h1 className="mt-1 text-2xl font-extrabold sm:text-3xl">{origin} → {destination}</h1>
             <p className="mt-2 text-slate-200"><strong className="text-white">{filtered.length}</strong> stops match{hidden>0&&<span className="text-slate-400"> · {hidden} hidden by your filters</span>}</p>
@@ -151,6 +156,12 @@ export default function Home(){
       <div className="absolute inset-x-0 top-0 -z-10 h-[520px] bg-gradient-to-b from-brand-100/70 via-brand-50/50 to-transparent" aria-hidden/>
       <SiteHeader cta={{href:'#plan',label:'Plan a trip'}}/>
       <section className="mx-auto max-w-4xl px-5 pb-10 pt-10 text-center sm:pt-16">
+        <div className="rise mb-6 flex items-end justify-center gap-1 sm:gap-4" aria-label="Illustrated babies. Tap one for a giggle if sounds are on.">
+          <BabyFace label="Baby with a bottle" tone="light" hair="#7a4b2a" mood="bottle" onesie="#ffb4a2" size={96}/>
+          <BabyFace label="Smiling baby" tone="brown" hair="#2b1d16" onesie="#a8dadc" size={120} delay={300}/>
+          <BabyFace label="Sleepy baby" tone="tan" hair="#3b2a20" mood="sleepy" onesie="#ffe29a" size={96} delay={600}/>
+          <BabyFace label="Giggling baby" tone="deep" hair="#1c1410" onesie="#cdb4f6" size={110} delay={900}/>
+        </div>
         <p className="rise mb-4 inline-block rounded-full bg-white px-4 py-1.5 text-sm font-semibold text-brand-700 shadow-sm ring-1 ring-brand-100">For parents of babies and toddlers on the road</p>
         <h1 className="rise text-4xl font-extrabold leading-tight tracking-tight text-slate-900 sm:text-6xl">Road trip with a baby.<br/><span className="text-brand-600">Stops that are actually safe to feed.</span></h1>
         <p className="rise mx-auto mt-5 max-w-2xl text-lg text-slate-600">Tell us your route, your child&apos;s age and allergies. BabyBites shows only the stops along the way that fit, with high chairs, changing tables and warming stations marked.</p>
