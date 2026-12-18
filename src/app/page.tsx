@@ -1,6 +1,7 @@
 'use client';
 import { useState, useMemo } from 'react';
 import Link from 'next/link';
+import SiteHeader from './components/SiteHeader';
 
 type AllergyKey = 'dairy'|'egg'|'wheat'|'soy'|'peanut'|'treeNut'|'fish'|'shellfish'|'sesame';
 type AgeGroup = '0-6m'|'6-12m'|'12-24m'|'2-4y';
@@ -49,6 +50,22 @@ const VENUES:Venue[]=[
   {id:'10',name:'Shell Station Family Stop',type:'fuel_station',address:'2200 Pacific Ave, Tacoma, WA',rating:3.6,babyScore:2,detourMin:1,eta:'10:30 AM',allergens:['dairy','peanut','soy'],ages:['2-4y'],parentVerifications:5,facilities:{}},
 ];
 
+const mapsUrl=(v:Venue)=>`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(v.name+' '+v.address)}`;
+const allergen=(k:AllergyKey)=>ALLERGIES.find(x=>x.key===k)!;
+const venueType=(t:VenueType)=>VENUE_TYPES.find(v=>v.value===t)!;
+
+function Chip({on,tone,onClick,children}:{on:boolean;tone:'red'|'green'|'brand';onClick:()=>void;children:React.ReactNode}){
+  const onCls={red:'border-red-400 bg-red-50 text-red-700',green:'border-emerald-500 bg-emerald-50 text-emerald-800',brand:'border-brand-500 bg-brand-50 text-brand-700'}[tone];
+  return<button type="button" aria-pressed={on} onClick={onClick} className={`flex items-center gap-2 rounded-xl border-2 px-3.5 py-2.5 text-sm font-semibold transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-500 ${on?onCls:'border-slate-200 bg-white text-slate-600 hover:border-slate-300'}`}>{children}</button>;
+}
+
+function Step({n,title,children}:{n:number;title:string;children:React.ReactNode}){
+  return<section className="rounded-2xl bg-white p-6 shadow-sm ring-1 ring-slate-100">
+    <h2 className="mb-4 flex items-center gap-3 text-base font-bold text-slate-900"><span className="grid h-7 w-7 place-items-center rounded-full bg-slate-900 text-xs text-white">{n}</span>{title}</h2>
+    {children}
+  </section>;
+}
+
 export default function Home(){
   const [step,setStep]=useState<'plan'|'results'>('plan');
   const [origin,setOrigin]=useState('Seattle, WA');
@@ -57,105 +74,119 @@ export default function Home(){
   const [selectedAllergies,setSelectedAllergies]=useState<Set<AllergyKey>>(new Set());
   const [venueTypes,setVenueTypes]=useState<Set<VenueType>>(new Set(['restaurant','fuel_station','grocery']));
   const [maxDetour,setMaxDetour]=useState(10);
-
-  const toggleAllergy=(key:AllergyKey)=>{const n=new Set(selectedAllergies);n.has(key)?n.delete(key):n.add(key);setSelectedAllergies(n);};
-  const toggleVenue=(type:VenueType)=>{const n=new Set(venueTypes);n.has(type)?n.delete(type):n.add(type);setVenueTypes(n);};
-
+  const toggle=<T,>(set:Set<T>,set2:(s:Set<T>)=>void,k:T)=>{const n=new Set(set);n.has(k)?n.delete(k):n.add(k);set2(n);};
   const filtered=useMemo(()=>VENUES.filter(v=>{
     if(!venueTypes.has(v.type))return false;
     if(v.detourMin>maxDetour)return false;
     if(!v.ages.includes(ageGroup))return false;
     if(selectedAllergies.size>0&&v.allergens.some(a=>selectedAllergies.has(a)))return false;
     return true;
-  }).sort((a,b)=>b.babyScore-a.babyScore),[venueTypes,maxDetour,ageGroup,selectedAllergies]);
-
+  }).sort((a,b)=>b.babyScore-a.babyScore||b.parentVerifications-a.parentVerifications),[venueTypes,maxDetour,ageGroup,selectedAllergies]);
   const smartPick=filtered[0]||null;
+  const hidden=VENUES.length-filtered.length;
+  const go=()=>{setStep('results');window.scrollTo({top:0});};
 
   if(step==='results'){
     return(
-      <main className="min-h-screen bg-gradient-to-b from-sky-50 to-white">
-        <div className="max-w-3xl mx-auto px-4 py-8">
-          <button onClick={()=>setStep('plan')} className="text-blue-600 hover:text-blue-800 mb-6 flex items-center gap-1 font-medium">← Back to search</button>
-          <div className="mb-6">
-            <h1 className="text-2xl font-bold text-gray-900">🍼 BabyBites Results</h1>
-            <p className="text-gray-600 mt-1">{origin} → {destination} · {filtered.length} baby-friendly stops</p>
-            {selectedAllergies.size>0&&(
-              <div className="mt-2 flex flex-wrap gap-1">
-                <span className="text-xs text-gray-500">Filtering out:</span>
-                {Array.from(selectedAllergies).map(a=>{const i=ALLERGIES.find(x=>x.key===a)!;return<span key={a} className="text-xs bg-red-100 text-red-700 px-2 py-0.5 rounded-full">{i.icon} {i.label}</span>;})}
-              </div>
-            )}
+      <main className="min-h-screen bg-background">
+        <SiteHeader cta={{href:'/about',label:'How it works'}}/>
+        <div className="mx-auto max-w-3xl px-5 pb-20">
+          <button onClick={()=>setStep('plan')} className="mb-5 text-sm font-semibold text-brand-700 hover:underline">← Edit trip</button>
+          <div className="rise mb-6 rounded-2xl bg-slate-900 p-6 text-white">
+            <p className="text-sm text-slate-300">{AGE_OPTIONS.find(a=>a.value===ageGroup)!.label} · up to {maxDetour} min detour</p>
+            <h1 className="mt-1 text-2xl font-extrabold sm:text-3xl">{origin} → {destination}</h1>
+            <p className="mt-2 text-slate-200"><strong className="text-white">{filtered.length}</strong> stops match{hidden>0&&<span className="text-slate-400"> · {hidden} hidden by your filters</span>}</p>
+            {selectedAllergies.size>0&&<div className="mt-3 flex flex-wrap items-center gap-1.5"><span className="text-xs text-slate-400">Excluding:</span>{Array.from(selectedAllergies).map(a=><span key={a} className="rounded-full bg-white/10 px-2.5 py-1 text-xs font-medium">{allergen(a).icon} {allergen(a).label}</span>)}</div>}
           </div>
           {filtered.length===0?(
-            <div className="bg-white rounded-xl p-8 text-center border"><p className="text-xl mb-2">😢 No venues match</p><p className="text-gray-500">Try expanding detour range or removing allergy filters.</p></div>
+            <div className="rounded-2xl bg-white p-10 text-center ring-1 ring-slate-100"><p className="text-4xl">🧐</p><p className="mt-2 text-lg font-bold">No stops match yet</p><p className="mt-1 text-slate-500">Raise the detour limit, add a venue type, or remove an allergy filter.</p><button onClick={()=>setStep('plan')} className="mt-5 rounded-full bg-brand-500 px-5 py-2.5 font-semibold text-white hover:bg-brand-600">Adjust filters</button></div>
           ):(
-            <div className="space-y-4">
-              {filtered.map(venue=>(
-                <div key={venue.id} className={`bg-white rounded-xl shadow-sm border overflow-hidden hover:shadow-md transition-all ${venue.id===smartPick?.id?'border-yellow-300 ring-2 ring-yellow-100':'border-gray-100'}`}>
-                  {venue.id===smartPick?.id&&<div className="bg-yellow-50 px-4 py-2 border-b border-yellow-200"><span className="text-sm font-medium text-yellow-800">⭐ Top Pick — Highest baby-friendliness on route</span></div>}
+            <ol className="space-y-4">
+              {filtered.map((v,i)=>{const top=v.id===smartPick?.id;return(
+                <li key={v.id} className={`rise rounded-2xl bg-white shadow-sm ring-1 transition hover:shadow-md ${top?'ring-2 ring-brand-500':'ring-slate-100'}`} style={{animationDelay:`${i*50}ms`}}>
+                  {top&&<div className="rounded-t-2xl bg-brand-500 px-5 py-2 text-sm font-bold text-white">★ Best match for your trip</div>}
                   <div className="p-5">
-                    <div className="flex justify-between items-start mb-3">
-                      <div><h3 className="font-semibold text-gray-900 text-lg">{venue.name}</h3><p className="text-sm text-gray-500">{VENUE_TYPES.find(v=>v.value===venue.type)?.icon} {VENUE_TYPES.find(v=>v.value===venue.type)?.label} · {venue.address}</p></div>
-                      <div className="text-right shrink-0 ml-4"><div className="text-sm font-medium text-blue-600">{venue.detourMin===0?'On route':`+${venue.detourMin} min`}</div><div className="text-xs text-gray-400">ETA: {venue.eta}</div></div>
+                    <div className="flex items-start justify-between gap-4">
+                      <div>
+                        <h3 className="text-lg font-bold text-slate-900">{v.name}</h3>
+                        <p className="text-sm text-slate-500">{venueType(v.type).icon} {venueType(v.type).label} · {v.address}</p>
+                      </div>
+                      <div className="shrink-0 text-right">
+                        <div className={`rounded-full px-3 py-1 text-xs font-bold ${v.detourMin===0?'bg-emerald-100 text-emerald-800':'bg-slate-100 text-slate-700'}`}>{v.detourMin===0?'On your route':`+${v.detourMin} min detour`}</div>
+                        <div className="mt-1 text-xs text-slate-400">Arrive ~{v.eta}</div>
+                      </div>
                     </div>
-                    <div className="flex items-center gap-2 mb-3">
-                      <span className="text-sm text-gray-600">Baby-Friendly:</span>
-                      <span className="flex gap-0.5">{[1,2,3,4,5].map(i=><span key={i} className={i<=venue.babyScore?'':'opacity-20'}>��</span>)}</span>
-                      <span className="text-xs text-gray-400">({venue.parentVerifications} parents)</span>
+                    <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-2">
+                      <div className="flex items-center gap-1" aria-label={`Baby-friendly score ${v.babyScore} out of 5`}>
+                        {[1,2,3,4,5].map(n=><span key={n} className={n<=v.babyScore?'text-brand-500':'text-slate-200'} aria-hidden>●</span>)}
+                        <span className="ml-1 text-sm font-semibold text-slate-700">{v.babyScore}/5 baby-friendly</span>
+                      </div>
+                      <span className="text-xs text-slate-400">{v.parentVerifications} parent checks · ★ {v.rating}</span>
                     </div>
-                    <div className="flex flex-wrap gap-2 mb-3">
-                      {venue.facilities.highChair&&<span className="text-xs bg-blue-50 text-blue-700 px-2 py-1 rounded-full">🪑 High Chair</span>}
-                      {venue.facilities.changingTable&&<span className="text-xs bg-blue-50 text-blue-700 px-2 py-1 rounded-full">🚼 Changing Table</span>}
-                      {venue.facilities.warming&&<span className="text-xs bg-blue-50 text-blue-700 px-2 py-1 rounded-full">🔥 Warming</span>}
-                      {venue.facilities.nursing&&<span className="text-xs bg-blue-50 text-blue-700 px-2 py-1 rounded-full">🤱 Nursing Room</span>}
-                      {venue.facilities.babyMenu&&<span className="text-xs bg-green-50 text-green-700 px-2 py-1 rounded-full">📋 Baby Menu</span>}
+                    <div className="mt-4 flex flex-wrap gap-2">
+                      {v.facilities.highChair&&<span className="rounded-full bg-sky-50 px-3 py-1 text-xs font-medium text-sky-800">🪑 High chair</span>}
+                      {v.facilities.changingTable&&<span className="rounded-full bg-sky-50 px-3 py-1 text-xs font-medium text-sky-800">🚼 Changing table</span>}
+                      {v.facilities.warming&&<span className="rounded-full bg-sky-50 px-3 py-1 text-xs font-medium text-sky-800">🔥 Bottle/food warming</span>}
+                      {v.facilities.nursing&&<span className="rounded-full bg-sky-50 px-3 py-1 text-xs font-medium text-sky-800">🤱 Nursing room</span>}
+                      {v.facilities.babyMenu&&<span className="rounded-full bg-emerald-50 px-3 py-1 text-xs font-medium text-emerald-800">📋 Baby menu</span>}
                     </div>
-                    {venue.allergens.length===0?<span className="text-xs bg-green-100 text-green-700 px-2 py-1 rounded-full font-medium">✓ No common allergens</span>:(
-                      <div className="flex items-center gap-1 flex-wrap"><span className="text-xs text-gray-500">Contains:</span>{venue.allergens.map(a=><span key={a} className="text-xs bg-red-50 text-red-600 px-2 py-0.5 rounded-full">{ALLERGIES.find(x=>x.key===a)?.icon} {ALLERGIES.find(x=>x.key===a)?.label}</span>)}</div>
-                    )}
+                    <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 pt-4">
+                      {v.allergens.length===0
+                        ?<span className="rounded-full bg-emerald-100 px-3 py-1 text-xs font-bold text-emerald-800">✓ No common allergens reported</span>
+                        :<div className="flex flex-wrap items-center gap-1.5 text-xs"><span className="text-slate-500">Reported to contain:</span>{v.allergens.map(a=><span key={a} className="rounded-full bg-amber-50 px-2 py-0.5 font-medium text-amber-800">{allergen(a).icon} {allergen(a).label}</span>)}</div>}
+                      <a href={mapsUrl(v)} target="_blank" rel="noopener noreferrer" className="rounded-full bg-slate-900 px-4 py-2 text-sm font-semibold text-white hover:bg-slate-700">Get directions ↗</a>
+                    </div>
                   </div>
-                </div>
-              ))}
-            </div>
+                </li>);})}
+            </ol>
           )}
+          <p className="mt-8 rounded-xl bg-amber-50 p-4 text-sm text-amber-900 ring-1 ring-amber-200"><strong>Always confirm allergens with the venue.</strong> Recipes and kitchen practices change. Results here are sample data while BabyBites is in development.</p>
         </div>
       </main>
     );
   }
 
   return(
-    <main className="min-h-screen bg-gradient-to-b from-sky-50 to-white">
-      <section className="max-w-4xl mx-auto px-4 pt-16 pb-8 text-center">
-        <h1 className="text-4xl sm:text-5xl font-bold text-gray-900 mb-4">🍼 BabyBites</h1>
-        <p className="text-xl text-gray-600 max-w-2xl mx-auto">Find baby-friendly food along your route — filtered by allergies, age, and verified by parents.</p>
+    <main className="min-h-screen bg-background">
+      <div className="absolute inset-x-0 top-0 -z-10 h-[520px] bg-gradient-to-b from-brand-100/70 via-brand-50/50 to-transparent" aria-hidden/>
+      <SiteHeader cta={{href:'#plan',label:'Plan a trip'}}/>
+      <section className="mx-auto max-w-4xl px-5 pb-10 pt-10 text-center sm:pt-16">
+        <p className="rise mb-4 inline-block rounded-full bg-white px-4 py-1.5 text-sm font-semibold text-brand-700 shadow-sm ring-1 ring-brand-100">For parents of babies and toddlers on the road</p>
+        <h1 className="rise text-4xl font-extrabold leading-tight tracking-tight text-slate-900 sm:text-6xl">Road trip with a baby.<br/><span className="text-brand-600">Stops that are actually safe to feed.</span></h1>
+        <p className="rise mx-auto mt-5 max-w-2xl text-lg text-slate-600">Tell us your route, your child&apos;s age and allergies. BabyBites shows only the stops along the way that fit, with high chairs, changing tables and warming stations marked.</p>
+        <div className="rise mt-8 flex flex-col items-center justify-center gap-3 sm:flex-row">
+          <a href="#plan" className="rounded-full bg-brand-500 px-8 py-4 text-lg font-bold text-white shadow-lg shadow-brand-500/30 transition hover:bg-brand-600">Plan my trip, it&apos;s free</a>
+          <Link href="/about" className="px-6 py-4 font-semibold text-slate-700 hover:underline">See how it works</Link>
+        </div>
+        <ul className="mx-auto mt-10 grid max-w-3xl grid-cols-1 gap-3 text-left text-sm sm:grid-cols-3">
+          {[['🚫','Allergy filter','Hide stops reporting any of the 9 major allergens.'],['👶','Matched to age','Purees, finger foods or toddler meals.'],['🛣','Along your route','Ranked by detour time, with arrival estimates.']].map(([i,t,d])=><li key={t} className="rounded-2xl bg-white/80 p-4 ring-1 ring-slate-100"><div className="text-xl">{i}</div><div className="mt-1 font-bold text-slate-900">{t}</div><div className="text-slate-500">{d}</div></li>)}
+        </ul>
       </section>
-      <section className="max-w-2xl mx-auto px-4 space-y-6 pb-16">
-        <div className="bg-white rounded-xl shadow-sm border border-gray-100 p-6">
-          <h3 className="text-lg font-semibold text-gray-900 mb-4">Plan Your Trip</h3>
-          <div className="space-y-4">
-            <div><label className="block text-sm font-medium text-gray-700 mb-1">Starting Point</label><input type="text" placeholder="e.g. Seattle, WA" value={origin} onChange={e=>setOrigin(e.target.value)} className="w-full px-4 py-3 rounded-lg border border-gray-200 focus:ring-2 focus:ring-blue-200 focus:border-blue-400 outline-none"/></div>
-            <div><label className="block text-sm font-medium text-gray-700 mb-1">Destination</label><input type="text" placeholder="e.g. Portland, OR" value={destination} onChange={e=>setDestination(e.target.value)} className="w-full px-4 py-3 rounded-lg border border-gray-200 focus:ring-2 focus:ring-blue-200 focus:border-blue-400 outline-none"/></div>
-            <div><label className="block text-sm font-medium text-gray-700 mb-1">Max Detour: {maxDetour} min</label><input type="range" min={0} max={30} value={maxDetour} onChange={e=>setMaxDetour(Number(e.target.value))} className="w-full accent-blue-500"/><div className="flex justify-between text-xs text-gray-400"><span>On-route only</span><span>30 min</span></div></div>
+
+      <section id="plan" className="mx-auto max-w-2xl scroll-mt-6 space-y-5 px-5 pb-20">
+        <Step n={1} title="Where are you headed?">
+          <div className="grid gap-4 sm:grid-cols-2">
+            <label className="block text-sm font-semibold text-slate-700">From<input type="text" placeholder="Seattle, WA" value={origin} onChange={e=>setOrigin(e.target.value)} className="mt-1 w-full rounded-xl border border-slate-200 px-4 py-3 font-normal outline-none focus:border-brand-500 focus:ring-2 focus:ring-brand-100"/></label>
+            <label className="block text-sm font-semibold text-slate-700">To<input type="text" placeholder="Portland, OR" value={destination} onChange={e=>setDestination(e.target.value)} className="mt-1 w-full rounded-xl border border-slate-200 px-4 py-3 font-normal outline-none focus:border-brand-500 focus:ring-2 focus:ring-brand-100"/></label>
           </div>
-        </div>
-        <div className="bg-white rounded-xl shadow-sm border border-gray-100 p-6">
-          <h3 className="text-lg font-semibold text-gray-900 mb-2">Child&apos;s Age</h3>
-          <div className="grid grid-cols-2 gap-3">{AGE_OPTIONS.map(o=><button key={o.value} onClick={()=>setAgeGroup(o.value)} className={`p-4 rounded-lg border-2 text-left transition-all ${ageGroup===o.value?'border-blue-400 bg-blue-50':'border-gray-200 bg-gray-50 hover:border-gray-300'}`}><div className="font-medium text-gray-900">{o.label}</div><div className="text-xs text-gray-500 mt-1">{o.desc}</div></button>)}</div>
-        </div>
-        <div className="bg-white rounded-xl shadow-sm border border-gray-100 p-6">
-          <h3 className="text-lg font-semibold text-gray-900 mb-2">Baby Food Allergies</h3>
-          <p className="text-sm text-gray-500 mb-4">We&apos;ll filter out venues containing these allergens.</p>
-          <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">{ALLERGIES.map(a=><button key={a.key} onClick={()=>toggleAllergy(a.key)} className={`flex items-center gap-2 px-4 py-3 rounded-lg border-2 text-sm font-medium transition-all ${selectedAllergies.has(a.key)?'border-red-400 bg-red-50 text-red-700':'border-gray-200 bg-gray-50 text-gray-600 hover:border-gray-300'}`}><span className="text-lg">{a.icon}</span><span>{a.label}</span></button>)}</div>
-          {selectedAllergies.size>0&&<div className="mt-4 p-3 bg-amber-50 border border-amber-200 rounded-lg"><p className="text-sm text-amber-800"><strong>Important:</strong> Always confirm allergen info directly with the venue.</p></div>}
-        </div>
-        <div className="bg-white rounded-xl shadow-sm border border-gray-100 p-6">
-          <h3 className="text-lg font-semibold text-gray-900 mb-2">Where to Stop</h3>
-          <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">{VENUE_TYPES.map(o=><button key={o.value} onClick={()=>toggleVenue(o.value)} className={`flex items-center gap-2 px-4 py-3 rounded-lg border-2 text-sm font-medium transition-all ${venueTypes.has(o.value)?'border-green-400 bg-green-50 text-green-700':'border-gray-200 bg-gray-50 text-gray-600 hover:border-gray-300'}`}><span className="text-lg">{o.icon}</span><span>{o.label}</span></button>)}</div>
-        </div>
-        <button onClick={()=>setStep('results')} disabled={!origin||!destination} className="w-full py-4 bg-blue-600 hover:bg-blue-700 disabled:bg-gray-300 text-white font-semibold rounded-xl shadow-lg transition-all text-lg">Find Baby-Friendly Stops 🍼</button>
-        <div className="text-center text-sm text-gray-400 pt-4">
-          <p>Built for traveling parents. <Link href="/about" className="underline hover:text-gray-600">About BabyBites</Link></p>
-        </div>
+          <label className="mt-5 block text-sm font-semibold text-slate-700">Extra drive time you&apos;ll accept: <span className="text-brand-700">{maxDetour===0?'on route only':`${maxDetour} min`}</span>
+            <input type="range" min={0} max={30} value={maxDetour} onChange={e=>setMaxDetour(Number(e.target.value))} className="mt-2 w-full accent-brand-500"/>
+          </label>
+        </Step>
+        <Step n={2} title="How old is your little one?">
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">{AGE_OPTIONS.map(o=><button type="button" key={o.value} aria-pressed={ageGroup===o.value} onClick={()=>setAgeGroup(o.value)} className={`rounded-xl border-2 p-3 text-left transition ${ageGroup===o.value?'border-brand-500 bg-brand-50':'border-slate-200 bg-white hover:border-slate-300'}`}><div className="font-bold text-slate-900">{o.label}</div><div className="mt-0.5 text-xs text-slate-500">{o.desc}</div></button>)}</div>
+        </Step>
+        <Step n={3} title="Any food allergies?">
+          <p className="-mt-2 mb-4 text-sm text-slate-500">Stops reporting these allergens are hidden. Skip if none.</p>
+          <div className="flex flex-wrap gap-2.5">{ALLERGIES.map(a=><Chip key={a.key} on={selectedAllergies.has(a.key)} tone="red" onClick={()=>toggle(selectedAllergies,setSelectedAllergies,a.key)}><span aria-hidden>{a.icon}</span>{a.label}</Chip>)}</div>
+          {selectedAllergies.size>0&&<p className="mt-4 rounded-xl bg-amber-50 p-3 text-sm text-amber-900 ring-1 ring-amber-200"><strong>Please call ahead.</strong> Always confirm allergens with the venue before feeding your child.</p>}
+        </Step>
+        <Step n={4} title="What kind of stops?">
+          <div className="flex flex-wrap gap-2.5">{VENUE_TYPES.map(o=><Chip key={o.value} on={venueTypes.has(o.value)} tone="green" onClick={()=>toggle(venueTypes,setVenueTypes,o.value)}><span aria-hidden>{o.icon}</span>{o.label}</Chip>)}</div>
+        </Step>
+        <button onClick={go} disabled={!origin.trim()||!destination.trim()||venueTypes.size===0} className="w-full rounded-2xl bg-brand-500 py-4 text-lg font-bold text-white shadow-lg shadow-brand-500/30 transition hover:bg-brand-600 disabled:cursor-not-allowed disabled:bg-slate-300 disabled:shadow-none">Show me baby-friendly stops →</button>
+        {venueTypes.size===0&&<p className="text-center text-sm text-slate-500">Pick at least one kind of stop.</p>}
+        <p className="pt-4 text-center text-sm text-slate-400">No account needed. <Link href="/about" className="underline hover:text-slate-600">About BabyBites</Link></p>
       </section>
     </main>
   );
