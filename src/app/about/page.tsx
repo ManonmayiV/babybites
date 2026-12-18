@@ -1,5 +1,6 @@
 import Link from 'next/link';
 import BabyFace from '../components/BabyFace';
+import { SnackTimeScene, DinerScene } from '../components/Illustrations';
 import SiteHeader from '../components/SiteHeader';
 
 export default function AboutPage() {
@@ -19,13 +20,24 @@ export default function AboutPage() {
             Never Stress About Baby Food on the Road Again
           </h1>
           <p className="text-xl text-slate-600 max-w-2xl mx-auto">
-            Discover baby-friendly restaurants, stores, and stops along your route — filtered by your child&apos;s allergies and verified by fellow parents.
+            Discover baby-friendly restaurants, stores, and stops along your route — matched to your child&apos;s age and allergies.
           </p>
+        </section>
+
+        <section className="mb-14 grid gap-5 sm:grid-cols-5">
+          <figure className="sm:col-span-3 rise">
+            <SnackTimeScene className="w-full h-auto rounded-3xl shadow-md ring-1 ring-black/5" />
+            <figcaption className="mt-2 text-center text-sm text-slate-500">🍎 Snack time in the back seat</figcaption>
+          </figure>
+          <figure className="sm:col-span-2 rise" style={{animationDelay:'150ms'}}>
+            <DinerScene className="w-full h-auto rounded-3xl shadow-md ring-1 ring-black/5" />
+            <figcaption className="mt-2 text-center text-sm text-slate-500">🪑 A high chair and a happy table</figcaption>
+          </figure>
         </section>
 
         {/* Why We Built It */}
         <section className="mb-12">
-          <h2 className="text-2xl font-bold text-slate-900 mb-4">Why We Built It</h2>
+          <h2 className="text-2xl font-bold text-slate-900 mb-4">🚗 Why We Built It</h2>
           <p className="text-slate-700 leading-relaxed mb-4">
             Traveling with a baby means constant planning around feeding schedules, allergies, and finding places that actually welcome families. Most map apps don&apos;t filter for &ldquo;has a microwave to warm a bottle&rdquo; or &ldquo;serves purees without dairy.&rdquo;
           </p>
@@ -36,7 +48,7 @@ export default function AboutPage() {
 
         {/* What It Is */}
         <section className="mb-12">
-          <h2 className="text-2xl font-bold text-slate-900 mb-4">What It Is</h2>
+          <h2 className="text-2xl font-bold text-slate-900 mb-4">🍼 What It Is</h2>
           <p className="text-slate-700 leading-relaxed">
             BabyBites is a road-trip planner for parents of babies and toddlers. Enter your start and destination, set your child's age and food allergies, and BabyBites finds baby-friendly stops along your actual driving route — restaurants with baby menus, grocery stores with organic baby food aisles, fuel stations with changing tables, and more.
           </p>
@@ -44,18 +56,18 @@ export default function AboutPage() {
 
         {/* Key Features */}
         <section className="mb-12">
-          <h2 className="text-2xl font-bold text-slate-900 mb-6">Key Features</h2>
+          <h2 className="text-2xl font-bold text-slate-900 mb-6">✨ Key Features</h2>
           <div className="grid sm:grid-cols-2 gap-6">
             {[
-              { icon: '🚫', title: 'Allergy Filtering', desc: 'Pick from the 9 major allergens. We highlight stops that report options free of them.' },
+              { icon: '🥜', title: 'Allergy Filtering', desc: 'Pick from the 9 major allergens. We highlight stops that report options free of them.' },
               { icon: '👶', title: 'Age-Appropriate Results', desc: 'Whether your baby needs purees or your toddler wants finger foods, we match the right stops.' },
               { icon: '🍽️', title: 'Multiple Venue Types', desc: 'Restaurants, fuel stations, hotels, rest stops, grocery stores, and pharmacies — all in one search.' },
-              { icon: '✅', title: 'Parent Verified', desc: 'Real parents confirm allergy info, facilities, and baby-friendliness at each venue.' },
-              { icon: '🪑', title: 'Facility Indicators', desc: 'See at a glance: high chairs, changing tables, warming stations, nursing rooms, and baby menus.' },
+              { icon: '🧸', title: 'Real Stops, Honest Info', desc: 'Stops come from open map data. We show baby facilities and allergy-friendly options only when they are reported.' },
+              { icon: '🚼', title: 'Facility Indicators', desc: 'See at a glance when a stop reports a changing table, high chair, or step-free access.' },
               { icon: '📱', title: 'Mobile Friendly', desc: 'Works great on your phone for quick access when you\'re already on the road.' },
             ].map((feature) => (
               <div key={feature.title} className="bg-white rounded-2xl border border-slate-100 p-5 shadow-sm">
-                <div className="text-2xl mb-2">{feature.icon}</div>
+                <div className="mb-3 grid h-12 w-12 place-items-center rounded-2xl bg-brand-50 text-2xl">{feature.icon}</div>
                 <h3 className="font-semibold text-slate-900 mb-1">{feature.title}</h3>
                 <p className="text-sm text-slate-600">{feature.desc}</p>
               </div>
@@ -65,7 +77,7 @@ export default function AboutPage() {
 
         {/* How It Works */}
         <section className="mb-12">
-          <h2 className="text-2xl font-bold text-slate-900 mb-6">How It Works</h2>
+          <h2 className="text-2xl font-bold text-slate-900 mb-6">🗺️ How It Works</h2>
           <div className="space-y-6">
             {[
               { step: '1', title: 'Enter your trip', desc: 'Type your starting city and destination. Set your maximum detour time.' },
@@ -88,7 +100,7 @@ export default function AboutPage() {
 
         {/* Community */}
         <section className="mb-12">
-          <h2 className="text-2xl font-bold text-slate-900 mb-4">Community</h2>
+          <h2 className="text-2xl font-bold text-slate-900 mb-4">🤝 Community</h2>
           <p className="text-slate-700 leading-relaxed mb-4">
             Sign in to do more than browse. Verify a venue's baby-friendliness, confirm allergy information, leave reviews written by parents for parents, and help make BabyBites better for the next traveling family.
           </p>
@@ -113,7 +125,7 @@ export default function AboutPage() {
 
         {/* Why I Created It */}
         <section className="mb-12">
-          <h2 className="text-2xl font-bold text-slate-900 mb-4">Why I Built BabyBites</h2>
+          <h2 className="text-2xl font-bold text-slate-900 mb-4">💛 Why I Built BabyBites</h2>
           <div className="bg-white rounded-2xl border border-slate-100 p-6 shadow-sm">
             <p className="text-slate-700 leading-relaxed mb-4 italic">
               &ldquo;Built by a parent, for parents.&rdquo;
@@ -129,7 +141,7 @@ export default function AboutPage() {
 
         {/* FAQ */}
         <section className="mb-12">
-          <h2 className="text-2xl font-bold text-slate-900 mb-6">FAQs</h2>
+          <h2 className="text-2xl font-bold text-slate-900 mb-6">🙋 FAQs</h2>
           <div className="space-y-4">
             {[
               { q: 'What makes BabyBites different from Google Maps?', a: 'Google Maps helps you find any restaurant near a location. BabyBites is designed specifically for parents — it filters by baby food allergies, shows age-appropriate options, and highlights facilities like high chairs and warming stations.' },
@@ -148,6 +160,9 @@ export default function AboutPage() {
         </section>
 
         {/* CTA */}
+        <div className="mb-8 flex justify-center gap-4 text-3xl" aria-hidden>
+          {['🍼','🧸','🍎','🚗','🥣','👶','🍌','🛣️'].map((e,i)=><span key={e} className="baby-bob" style={{animationDelay:`${i*200}ms`}}>{e}</span>)}
+        </div>
         <section className="text-center">
           <Link href="/" className="inline-block px-8 py-4 bg-brand-500 hover:bg-brand-600 text-white font-semibold rounded-2xl shadow-lg transition-all text-lg">
             Start Planning Your Trip 🍼
