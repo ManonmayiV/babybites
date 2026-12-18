@@ -5,15 +5,10 @@ import BabyFace from './components/BabyFace';
 import { useSound } from './components/SoundProvider';
 import SiteHeader from './components/SiteHeader';
 
-type AllergyKey = 'dairy'|'egg'|'wheat'|'soy'|'peanut'|'treeNut'|'fish'|'shellfish'|'sesame';
-type AgeGroup = '0-6m'|'6-12m'|'12-24m'|'2-4y';
-type VenueType = 'restaurant'|'fuel_station'|'hotel'|'rest_stop'|'grocery'|'pharmacy';
+import PlaceInput from './components/PlaceInput';
+import type { AllergyKey, Place, Stop, StopsResponse, VenueType } from './lib/types';
 
-interface Venue {
-  id:string;name:string;type:VenueType;address:string;rating:number;babyScore:number;
-  detourMin:number;eta:string;allergens:AllergyKey[];ages:AgeGroup[];
-  parentVerifications:number;facilities:{highChair?:boolean;changingTable?:boolean;warming?:boolean;nursing?:boolean;babyMenu?:boolean};
-}
+type AgeGroup = '0-6m'|'6-12m'|'12-24m'|'2-4y';
 
 const ALLERGIES:{key:AllergyKey;label:string;icon:string}[]=[
   {key:'dairy',label:'Dairy',icon:'🥛'},{key:'egg',label:'Egg',icon:'🥚'},
@@ -39,20 +34,11 @@ const VENUE_TYPES:{value:VenueType;label:string;icon:string}[]=[
   {value:'pharmacy',label:'Pharmacies',icon:'💊'},
 ];
 
-const VENUES:Venue[]=[
-  {id:'1',name:'Sunrise Family Diner',type:'restaurant',address:'1234 Main St, Tacoma, WA',rating:4.5,babyScore:5,detourMin:3,eta:'10:45 AM',allergens:[],ages:['6-12m','12-24m','2-4y'],parentVerifications:42,facilities:{highChair:true,changingTable:true,warming:true,babyMenu:true}},
-  {id:'2',name:'QuickStop Gas & Snacks',type:'fuel_station',address:'5678 Highway 5, Centralia, WA',rating:3.8,babyScore:3,detourMin:0,eta:'11:30 AM',allergens:['dairy','wheat','peanut'],ages:['12-24m','2-4y'],parentVerifications:18,facilities:{changingTable:true}},
-  {id:'3',name:'Green Valley Organic Market',type:'grocery',address:'910 Oak Ave, Olympia, WA',rating:4.7,babyScore:5,detourMin:5,eta:'11:00 AM',allergens:[],ages:['0-6m','6-12m','12-24m','2-4y'],parentVerifications:67,facilities:{changingTable:true,warming:true,nursing:true}},
-  {id:'4',name:'Comfort Inn & Suites',type:'hotel',address:'400 River Rd, Kelso, WA',rating:4.2,babyScore:4,detourMin:2,eta:'12:15 PM',allergens:['wheat'],ages:['6-12m','12-24m','2-4y'],parentVerifications:31,facilities:{highChair:true,changingTable:true,warming:true,babyMenu:true}},
-  {id:'5',name:'Tiny Tummies Cafe',type:'restaurant',address:'789 Maple Dr, Vancouver, WA',rating:4.9,babyScore:5,detourMin:4,eta:'12:45 PM',allergens:[],ages:['0-6m','6-12m','12-24m','2-4y'],parentVerifications:89,facilities:{highChair:true,changingTable:true,warming:true,nursing:true,babyMenu:true}},
-  {id:'6',name:'Rest Area Mile 68',type:'rest_stop',address:'I-5 Northbound, MP 68, WA',rating:3.5,babyScore:2,detourMin:0,eta:'11:45 AM',allergens:[],ages:['0-6m','6-12m','12-24m','2-4y'],parentVerifications:12,facilities:{changingTable:true}},
-  {id:'7',name:'Walgreens Baby Aisle',type:'pharmacy',address:'321 Commerce St, Woodland, WA',rating:4.0,babyScore:3,detourMin:2,eta:'12:30 PM',allergens:[],ages:['0-6m','6-12m','12-24m','2-4y'],parentVerifications:8,facilities:{}},
-  {id:'8',name:'Cracker Barrel',type:'restaurant',address:'1550 NE Jantzen Dr, Portland, OR',rating:4.1,babyScore:4,detourMin:1,eta:'1:00 PM',allergens:['dairy','egg','wheat'],ages:['12-24m','2-4y'],parentVerifications:55,facilities:{highChair:true,changingTable:true,babyMenu:true}},
-  {id:'9',name:'Fred Meyer Superstore',type:'grocery',address:'7700 NE MLK Blvd, Portland, OR',rating:4.3,babyScore:4,detourMin:6,eta:'1:10 PM',allergens:[],ages:['0-6m','6-12m','12-24m','2-4y'],parentVerifications:34,facilities:{changingTable:true,warming:true}},
-  {id:'10',name:'Shell Station Family Stop',type:'fuel_station',address:'2200 Pacific Ave, Tacoma, WA',rating:3.6,babyScore:2,detourMin:1,eta:'10:30 AM',allergens:['dairy','peanut','soy'],ages:['2-4y'],parentVerifications:5,facilities:{}},
-];
 
-const mapsUrl=(v:Venue)=>`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(v.name+' '+v.address)}`;
+
+const mapsUrl=(v:Stop)=>`https://www.google.com/maps/search/?api=1&query=${v.lat},${v.lon}`;
+const clock=(mins:number,start:Date)=>new Date(start.getTime()+mins*60000).toLocaleTimeString([], {hour:'numeric',minute:'2-digit'});
+const hm=(m:number)=>m<60?`${m} min`:`${Math.floor(m/60)} h ${m%60} min`;
 const allergen=(k:AllergyKey)=>ALLERGIES.find(x=>x.key===k)!;
 const venueType=(t:VenueType)=>VENUE_TYPES.find(v=>v.value===t)!;
 
@@ -72,25 +58,49 @@ function Step({n,title,children}:{n:number;title:string;children:React.ReactNode
 export default function Home(){
   const {play}=useSound();
   const [step,setStep]=useState<'plan'|'results'>('plan');
-  const [origin,setOrigin]=useState('Seattle, WA');
-  const [destination,setDestination]=useState('Portland, OR');
+  const [origin,setOrigin]=useState<Place|null>(null);
+  const [destination,setDestination]=useState<Place|null>(null);
   const [ageGroup,setAgeGroup]=useState<AgeGroup>('6-12m');
   const [selectedAllergies,setSelectedAllergies]=useState<Set<AllergyKey>>(new Set());
   const [venueTypes,setVenueTypes]=useState<Set<VenueType>>(new Set(['restaurant','fuel_station','grocery']));
   const [maxDetour,setMaxDetour]=useState(10);
+  const [data,setData]=useState<StopsResponse|null>(null);
+  const [loading,setLoading]=useState(false);
+  const [error,setError]=useState<string|null>(null);
+  const [onlyDiet,setOnlyDiet]=useState(false);
+  const [typeFilter,setTypeFilter]=useState<VenueType|'all'>('all');
+  const [departAt,setDepartAt]=useState<Date>(()=>new Date());
+  const [showCount,setShowCount]=useState(25);
   const toggle=<T,>(set:Set<T>,set2:(s:Set<T>)=>void,k:T)=>{const n=new Set(set);n.has(k)?n.delete(k):n.add(k);set2(n);};
-  const filtered=useMemo(()=>VENUES.filter(v=>{
-    if(!venueTypes.has(v.type))return false;
-    if(v.detourMin>maxDetour)return false;
-    if(!v.ages.includes(ageGroup))return false;
-    if(selectedAllergies.size>0&&v.allergens.some(a=>selectedAllergies.has(a)))return false;
-    return true;
-  }).sort((a,b)=>b.babyScore-a.babyScore||b.parentVerifications-a.parentVerifications),[venueTypes,maxDetour,ageGroup,selectedAllergies]);
-  const smartPick=filtered[0]||null;
-  const hidden=VENUES.length-filtered.length;
-  const go=()=>{play('coo');setStep('results');window.scrollTo({top:0});};
+
+  const ranked=useMemo(()=>{
+    if(!data)return [];
+    const want=[...selectedAllergies];
+    const score=(v:Stop)=>(v.facilities.changingTable?2:0)+(v.facilities.highChair?2:0)+want.filter(a=>v.dietOptions.includes(a)).length*3+(v.detourMin===0?1:0);
+    return data.stops
+      .filter(v=>typeFilter==='all'||v.type===typeFilter)
+      .filter(v=>!onlyDiet||want.length===0||want.every(a=>v.dietOptions.includes(a)))
+      .map(v=>({v,score:score(v)}));
+  },[data,selectedAllergies,onlyDiet,typeFilter]);
+  const smartPick=useMemo(()=>ranked.reduce<{v:Stop;score:number}|null>((b,x)=>!b||x.score>b.score?x:b,null),[ranked]);
+  const swap=()=>{const o=origin;setOrigin(destination);setDestination(o);};
+
+  const go=async()=>{
+    if(!origin||!destination)return;
+    play('coo');setLoading(true);setError(null);setData(null);setTypeFilter('all');setShowCount(25);setDepartAt(new Date());
+    setStep('results');window.scrollTo({top:0});
+    try{
+      const qs=new URLSearchParams({olat:String(origin.lat),olon:String(origin.lon),dlat:String(destination.lat),dlon:String(destination.lon),detour:String(maxDetour),types:[...venueTypes].join(',')});
+      const r=await fetch(`/api/stops?${qs}`);
+      const d=await r.json();
+      if(!r.ok)throw new Error(d.error||'Something went wrong.');
+      setData(d);
+    }catch(e){setError((e as Error).message||'Something went wrong.');}
+    finally{setLoading(false);}
+  };
 
   if(step==='results'){
+    const types=data?[...new Set(data.stops.map(v=>v.type))]:[];
     return(
       <main className="min-h-screen bg-background">
         <SiteHeader cta={{href:'/about',label:'How it works'}}/>
@@ -99,53 +109,65 @@ export default function Home(){
           <div className="rise mb-6 rounded-2xl bg-slate-900 p-6 text-white">
             <div className="float-right -mt-2 ml-3"><BabyFace label="Happy baby" tone="tan" hair="#3b2a20" onesie="#ffb4a2" size={72}/></div>
             <p className="text-sm text-slate-300">{AGE_OPTIONS.find(a=>a.value===ageGroup)!.label} · up to {maxDetour} min detour</p>
-            <h1 className="mt-1 text-2xl font-extrabold sm:text-3xl">{origin} → {destination}</h1>
-            <p className="mt-2 text-slate-200"><strong className="text-white">{filtered.length}</strong> stops match{hidden>0&&<span className="text-slate-400"> · {hidden} hidden by your filters</span>}</p>
-            {selectedAllergies.size>0&&<div className="mt-3 flex flex-wrap items-center gap-1.5"><span className="text-xs text-slate-400">Excluding:</span>{Array.from(selectedAllergies).map(a=><span key={a} className="rounded-full bg-white/10 px-2.5 py-1 text-xs font-medium">{allergen(a).icon} {allergen(a).label}</span>)}</div>}
+            <h1 className="mt-1 text-2xl font-extrabold sm:text-3xl">{origin?.label} → {destination?.label}</h1>
+            {data&&<p className="mt-2 text-slate-200">{data.distanceMi} miles · about {hm(data.durationMin)} driving · <strong className="text-white">{ranked.length}</strong> stops</p>}
+            {selectedAllergies.size>0&&<div className="mt-3 flex flex-wrap items-center gap-1.5"><span className="text-xs text-slate-400">Looking for options free of:</span>{Array.from(selectedAllergies).map(a=><span key={a} className="rounded-full bg-white/10 px-2.5 py-1 text-xs font-medium">{allergen(a).icon} {allergen(a).label}</span>)}</div>}
           </div>
-          {filtered.length===0?(
-            <div className="rounded-2xl bg-white p-10 text-center ring-1 ring-slate-100"><p className="text-4xl">🧐</p><p className="mt-2 text-lg font-bold">No stops match yet</p><p className="mt-1 text-slate-500">Raise the detour limit, add a venue type, or remove an allergy filter.</p><button onClick={()=>setStep('plan')} className="mt-5 rounded-full bg-brand-500 px-5 py-2.5 font-semibold text-white hover:bg-brand-600">Adjust filters</button></div>
-          ):(
-            <ol className="space-y-4">
-              {filtered.map((v,i)=>{const top=v.id===smartPick?.id;return(
-                <li key={v.id} className={`rise rounded-2xl bg-white shadow-sm ring-1 transition hover:shadow-md ${top?'ring-2 ring-brand-500':'ring-slate-100'}`} style={{animationDelay:`${i*50}ms`}}>
-                  {top&&<div className="rounded-t-2xl bg-brand-500 px-5 py-2 text-sm font-bold text-white">★ Best match for your trip</div>}
-                  <div className="p-5">
-                    <div className="flex items-start justify-between gap-4">
-                      <div>
-                        <h3 className="text-lg font-bold text-slate-900">{v.name}</h3>
-                        <p className="text-sm text-slate-500">{venueType(v.type).icon} {venueType(v.type).label} · {v.address}</p>
+
+          {loading&&<div className="space-y-4" aria-live="polite"><p className="text-center text-slate-500">Finding stops along your route…</p>{[0,1,2].map(i=><div key={i} className="h-36 animate-pulse rounded-2xl bg-white ring-1 ring-slate-100"/>)}</div>}
+
+          {error&&<div className="rounded-2xl bg-white p-10 text-center ring-1 ring-slate-100"><p className="text-4xl">🚧</p><p className="mt-2 text-lg font-bold">We couldn&apos;t plan that trip</p><p className="mt-1 text-slate-500">{error}</p><div className="mt-5 flex justify-center gap-3"><button onClick={go} className="rounded-full bg-brand-500 px-5 py-2.5 font-semibold text-white hover:bg-brand-600">Try again</button><button onClick={()=>setStep('plan')} className="rounded-full px-5 py-2.5 font-semibold text-slate-700 ring-1 ring-slate-200">Edit trip</button></div></div>}
+
+          {data&&!loading&&(<>
+            <div className="mb-4 flex flex-wrap items-center gap-2">
+              {(['all',...types] as const).map(t=><button key={t} onClick={()=>{setTypeFilter(t);setShowCount(25);}} className={`rounded-full px-3 py-1.5 text-sm font-semibold ring-1 ${typeFilter===t?'bg-slate-900 text-white ring-slate-900':'bg-white text-slate-600 ring-slate-200'}`}>{t==='all'?'All':`${venueType(t).icon} ${venueType(t).label}`}</button>)}
+              {selectedAllergies.size>0&&<label className="ml-auto flex items-center gap-2 text-sm text-slate-600"><input type="checkbox" checked={onlyDiet} onChange={e=>setOnlyDiet(e.target.checked)} className="accent-brand-500"/>Only stops reporting allergy-friendly options</label>}
+            </div>
+            {data.partial&&<p className="mb-4 rounded-xl bg-amber-50 p-3 text-sm text-amber-900 ring-1 ring-amber-200">Some stop types didn&apos;t load. Try again for a full list.</p>}
+            {ranked.length===0?(
+              <div className="rounded-2xl bg-white p-10 text-center ring-1 ring-slate-100"><p className="text-4xl">🧐</p><p className="mt-2 text-lg font-bold">No stops match yet</p><p className="mt-1 text-slate-500">Raise the detour limit, add a stop type, or untick the allergy-only filter.</p><button onClick={()=>setStep('plan')} className="mt-5 rounded-full bg-brand-500 px-5 py-2.5 font-semibold text-white hover:bg-brand-600">Adjust filters</button></div>
+            ):(
+              <ol className="space-y-4">
+                {ranked.slice(0,showCount).map(({v},i)=>{const top=v.id===smartPick?.v.id&&smartPick.score>1;const fits=[...selectedAllergies].filter(a=>v.dietOptions.includes(a));return(
+                  <li key={v.id} className={`rise rounded-2xl bg-white shadow-sm ring-1 transition hover:shadow-md ${top?'ring-2 ring-brand-500':'ring-slate-100'}`} style={{animationDelay:`${Math.min(i,10)*40}ms`}}>
+                    {top&&<div className="rounded-t-2xl bg-brand-500 px-5 py-2 text-sm font-bold text-white">★ Best match for your trip</div>}
+                    <div className="p-5">
+                      <div className="flex items-start justify-between gap-4">
+                        <div>
+                          <h3 className="text-lg font-bold text-slate-900">{v.name}</h3>
+                          <p className="text-sm text-slate-500">{venueType(v.type).icon} {venueType(v.type).label}{v.address?` · ${v.address}`:''}</p>
+                        </div>
+                        <div className="shrink-0 text-right">
+                          <div className={`rounded-full px-3 py-1 text-xs font-bold ${v.detourMin===0?'bg-emerald-100 text-emerald-800':'bg-slate-100 text-slate-700'}`}>{v.detourMin===0?'On your route':`~${v.detourMin} min detour`}</div>
+                          <div className="mt-1 text-xs text-slate-400">Mile {v.mile} · ~{clock(v.etaMin,departAt)}</div>
+                        </div>
                       </div>
-                      <div className="shrink-0 text-right">
-                        <div className={`rounded-full px-3 py-1 text-xs font-bold ${v.detourMin===0?'bg-emerald-100 text-emerald-800':'bg-slate-100 text-slate-700'}`}>{v.detourMin===0?'On your route':`+${v.detourMin} min detour`}</div>
-                        <div className="mt-1 text-xs text-slate-400">Arrive ~{v.eta}</div>
+                      <div className="mt-4 flex flex-wrap gap-2">
+                        {v.facilities.changingTable&&<span className="rounded-full bg-sky-50 px-3 py-1 text-xs font-medium text-sky-800">🚼 Changing table</span>}
+                        {v.facilities.highChair&&<span className="rounded-full bg-sky-50 px-3 py-1 text-xs font-medium text-sky-800">🪑 High chair</span>}
+                        {v.facilities.wheelchair&&<span className="rounded-full bg-sky-50 px-3 py-1 text-xs font-medium text-sky-800">♿ Step-free access</span>}
+                        {v.diet.vegan&&<span className="rounded-full bg-emerald-50 px-3 py-1 text-xs font-medium text-emerald-800">🌱 Vegan options</span>}
+                        {v.diet.vegetarian&&!v.diet.vegan&&<span className="rounded-full bg-emerald-50 px-3 py-1 text-xs font-medium text-emerald-800">🥕 Vegetarian options</span>}
+                        {v.diet.organic&&<span className="rounded-full bg-emerald-50 px-3 py-1 text-xs font-medium text-emerald-800">🍃 Organic</span>}
+                        {!v.facilities.changingTable&&!v.facilities.highChair&&<span className="rounded-full bg-slate-50 px-3 py-1 text-xs text-slate-500">Baby facilities not yet reported</span>}
+                      </div>
+                      <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 pt-4">
+                        {selectedAllergies.size===0?<span className="text-xs text-slate-400">{v.openingHours?`Hours: ${v.openingHours}`:''}</span>
+                          :fits.length>0?<span className="rounded-full bg-emerald-100 px-3 py-1 text-xs font-bold text-emerald-800">✓ Reports {fits.map(a=>allergen(a).label.toLowerCase()).join(', ')}-free options</span>
+                          :<span className="text-xs text-slate-500">No allergy info reported. Call ahead.</span>}
+                        <div className="flex gap-2">
+                          {v.phone&&<a href={`tel:${v.phone.replace(/[^+\d]/g,'')}`} className="rounded-full px-4 py-2 text-sm font-semibold text-slate-700 ring-1 ring-slate-200 hover:bg-slate-50">Call</a>}
+                          <a href={mapsUrl(v)} target="_blank" rel="noopener noreferrer" className="rounded-full bg-slate-900 px-4 py-2 text-sm font-semibold text-white hover:bg-slate-700">Directions ↗</a>
+                        </div>
                       </div>
                     </div>
-                    <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-2">
-                      <div className="flex items-center gap-1" aria-label={`Baby-friendly score ${v.babyScore} out of 5`}>
-                        {[1,2,3,4,5].map(n=><span key={n} className={n<=v.babyScore?'text-brand-500':'text-slate-200'} aria-hidden>●</span>)}
-                        <span className="ml-1 text-sm font-semibold text-slate-700">{v.babyScore}/5 baby-friendly</span>
-                      </div>
-                      <span className="text-xs text-slate-400">{v.parentVerifications} parent checks · ★ {v.rating}</span>
-                    </div>
-                    <div className="mt-4 flex flex-wrap gap-2">
-                      {v.facilities.highChair&&<span className="rounded-full bg-sky-50 px-3 py-1 text-xs font-medium text-sky-800">🪑 High chair</span>}
-                      {v.facilities.changingTable&&<span className="rounded-full bg-sky-50 px-3 py-1 text-xs font-medium text-sky-800">🚼 Changing table</span>}
-                      {v.facilities.warming&&<span className="rounded-full bg-sky-50 px-3 py-1 text-xs font-medium text-sky-800">🔥 Bottle/food warming</span>}
-                      {v.facilities.nursing&&<span className="rounded-full bg-sky-50 px-3 py-1 text-xs font-medium text-sky-800">🤱 Nursing room</span>}
-                      {v.facilities.babyMenu&&<span className="rounded-full bg-emerald-50 px-3 py-1 text-xs font-medium text-emerald-800">📋 Baby menu</span>}
-                    </div>
-                    <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 pt-4">
-                      {v.allergens.length===0
-                        ?<span className="rounded-full bg-emerald-100 px-3 py-1 text-xs font-bold text-emerald-800">✓ No common allergens reported</span>
-                        :<div className="flex flex-wrap items-center gap-1.5 text-xs"><span className="text-slate-500">Reported to contain:</span>{v.allergens.map(a=><span key={a} className="rounded-full bg-amber-50 px-2 py-0.5 font-medium text-amber-800">{allergen(a).icon} {allergen(a).label}</span>)}</div>}
-                      <a href={mapsUrl(v)} target="_blank" rel="noopener noreferrer" className="rounded-full bg-slate-900 px-4 py-2 text-sm font-semibold text-white hover:bg-slate-700">Get directions ↗</a>
-                    </div>
-                  </div>
-                </li>);})}
-            </ol>
-          )}
-          <p className="mt-8 rounded-xl bg-amber-50 p-4 text-sm text-amber-900 ring-1 ring-amber-200"><strong>Always confirm allergens with the venue.</strong> Recipes and kitchen practices change. Results here are sample data while BabyBites is in development.</p>
+                  </li>);})}
+              </ol>
+            )}
+            {ranked.length>showCount&&<button onClick={()=>setShowCount(c=>c+25)} className="mt-5 w-full rounded-2xl bg-white py-3 font-semibold text-slate-700 ring-1 ring-slate-200 hover:bg-slate-50">Show more stops ({ranked.length-showCount} left)</button>}
+          </>)}
+          <p className="mt-8 rounded-xl bg-amber-50 p-4 text-sm text-amber-900 ring-1 ring-amber-200"><strong>Always confirm allergens with the venue.</strong> Stop details come from OpenStreetMap and are often incomplete. Detour and arrival times are rough estimates.</p>
+          <p className="mt-4 text-center text-xs text-slate-400">Map data © <a className="underline" href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap contributors</a> · Powered by <a className="underline" href="https://www.geoapify.com/" target="_blank" rel="noopener noreferrer">Geoapify</a></p>
         </div>
       </main>
     );
@@ -164,21 +186,22 @@ export default function Home(){
         </div>
         <p className="rise mb-4 inline-block rounded-full bg-white px-4 py-1.5 text-sm font-semibold text-brand-700 shadow-sm ring-1 ring-brand-100">For parents of babies and toddlers on the road</p>
         <h1 className="rise text-4xl font-extrabold leading-tight tracking-tight text-slate-900 sm:text-6xl">Road trip with a baby.<br/><span className="text-brand-600">Stops that are actually safe to feed.</span></h1>
-        <p className="rise mx-auto mt-5 max-w-2xl text-lg text-slate-600">Tell us your route, your child&apos;s age and allergies. BabyBites shows only the stops along the way that fit, with high chairs, changing tables and warming stations marked.</p>
+        <p className="rise mx-auto mt-5 max-w-2xl text-lg text-slate-600">Tell us your route, your child&apos;s age and allergies. BabyBites finds real stops along the way and marks changing tables, high chairs and allergy-friendly options where they&apos;re reported.</p>
         <div className="rise mt-8 flex flex-col items-center justify-center gap-3 sm:flex-row">
           <a href="#plan" className="rounded-full bg-brand-500 px-8 py-4 text-lg font-bold text-white shadow-lg shadow-brand-500/30 transition hover:bg-brand-600">Plan my trip, it&apos;s free</a>
           <Link href="/about" className="px-6 py-4 font-semibold text-slate-700 hover:underline">See how it works</Link>
         </div>
         <ul className="mx-auto mt-10 grid max-w-3xl grid-cols-1 gap-3 text-left text-sm sm:grid-cols-3">
-          {[['🚫','Allergy filter','Hide stops reporting any of the 9 major allergens.'],['👶','Matched to age','Purees, finger foods or toddler meals.'],['🛣','Along your route','Ranked by detour time, with arrival estimates.']].map(([i,t,d])=><li key={t} className="rounded-2xl bg-white/80 p-4 ring-1 ring-slate-100"><div className="text-xl">{i}</div><div className="mt-1 font-bold text-slate-900">{t}</div><div className="text-slate-500">{d}</div></li>)}
+          {[['🚫','Allergy filter','Highlights stops that report allergy-friendly options.'],['👶','Matched to age','Purees, finger foods or toddler meals.'],['🛣','Along your route','Real stops along your driving route, in trip order.']].map(([i,t,d])=><li key={t} className="rounded-2xl bg-white/80 p-4 ring-1 ring-slate-100"><div className="text-xl">{i}</div><div className="mt-1 font-bold text-slate-900">{t}</div><div className="text-slate-500">{d}</div></li>)}
         </ul>
       </section>
 
       <section id="plan" className="mx-auto max-w-2xl scroll-mt-6 space-y-5 px-5 pb-20">
         <Step n={1} title="Where are you headed?">
-          <div className="grid gap-4 sm:grid-cols-2">
-            <label className="block text-sm font-semibold text-slate-700">From<input type="text" placeholder="Seattle, WA" value={origin} onChange={e=>setOrigin(e.target.value)} className="mt-1 w-full rounded-xl border border-slate-200 px-4 py-3 font-normal outline-none focus:border-brand-500 focus:ring-2 focus:ring-brand-100"/></label>
-            <label className="block text-sm font-semibold text-slate-700">To<input type="text" placeholder="Portland, OR" value={destination} onChange={e=>setDestination(e.target.value)} className="mt-1 w-full rounded-xl border border-slate-200 px-4 py-3 font-normal outline-none focus:border-brand-500 focus:ring-2 focus:ring-brand-100"/></label>
+          <div className="grid items-start gap-4 sm:grid-cols-[1fr_auto_1fr]">
+            <PlaceInput label="From" placeholder="Start typing a city or address" value={origin} onChange={setOrigin}/>
+            <button type="button" onClick={swap} aria-label="Swap from and to" className="mx-auto mt-0 rounded-full p-2 text-slate-500 ring-1 ring-slate-200 hover:bg-slate-50 sm:mt-7">⇄</button>
+            <PlaceInput label="To" placeholder="Where are you going?" value={destination} onChange={setDestination}/>
           </div>
           <label className="mt-5 block text-sm font-semibold text-slate-700">Extra drive time you&apos;ll accept: <span className="text-brand-700">{maxDetour===0?'on route only':`${maxDetour} min`}</span>
             <input type="range" min={0} max={30} value={maxDetour} onChange={e=>setMaxDetour(Number(e.target.value))} className="mt-2 w-full accent-brand-500"/>
@@ -188,15 +211,15 @@ export default function Home(){
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">{AGE_OPTIONS.map(o=><button type="button" key={o.value} aria-pressed={ageGroup===o.value} onClick={()=>setAgeGroup(o.value)} className={`rounded-xl border-2 p-3 text-left transition ${ageGroup===o.value?'border-brand-500 bg-brand-50':'border-slate-200 bg-white hover:border-slate-300'}`}><div className="font-bold text-slate-900">{o.label}</div><div className="mt-0.5 text-xs text-slate-500">{o.desc}</div></button>)}</div>
         </Step>
         <Step n={3} title="Any food allergies?">
-          <p className="-mt-2 mb-4 text-sm text-slate-500">Stops reporting these allergens are hidden. Skip if none.</p>
+          <p className="-mt-2 mb-4 text-sm text-slate-500">We&apos;ll highlight stops that report options free of these. Skip if none.</p>
           <div className="flex flex-wrap gap-2.5">{ALLERGIES.map(a=><Chip key={a.key} on={selectedAllergies.has(a.key)} tone="red" onClick={()=>toggle(selectedAllergies,setSelectedAllergies,a.key)}><span aria-hidden>{a.icon}</span>{a.label}</Chip>)}</div>
           {selectedAllergies.size>0&&<p className="mt-4 rounded-xl bg-amber-50 p-3 text-sm text-amber-900 ring-1 ring-amber-200"><strong>Please call ahead.</strong> Always confirm allergens with the venue before feeding your child.</p>}
         </Step>
         <Step n={4} title="What kind of stops?">
           <div className="flex flex-wrap gap-2.5">{VENUE_TYPES.map(o=><Chip key={o.value} on={venueTypes.has(o.value)} tone="green" onClick={()=>toggle(venueTypes,setVenueTypes,o.value)}><span aria-hidden>{o.icon}</span>{o.label}</Chip>)}</div>
         </Step>
-        <button onClick={go} disabled={!origin.trim()||!destination.trim()||venueTypes.size===0} className="w-full rounded-2xl bg-brand-500 py-4 text-lg font-bold text-white shadow-lg shadow-brand-500/30 transition hover:bg-brand-600 disabled:cursor-not-allowed disabled:bg-slate-300 disabled:shadow-none">Show me baby-friendly stops →</button>
-        {venueTypes.size===0&&<p className="text-center text-sm text-slate-500">Pick at least one kind of stop.</p>}
+        <button onClick={go} disabled={!origin||!destination||venueTypes.size===0||loading} className="w-full rounded-2xl bg-brand-500 py-4 text-lg font-bold text-white shadow-lg shadow-brand-500/30 transition hover:bg-brand-600 disabled:cursor-not-allowed disabled:bg-slate-300 disabled:shadow-none">Show me baby-friendly stops →</button>
+        {(!origin||!destination)?<p className="text-center text-sm text-slate-500">Pick a start and a destination from the suggestions.</p>:venueTypes.size===0&&<p className="text-center text-sm text-slate-500">Pick at least one kind of stop.</p>}
         <p className="pt-4 text-center text-sm text-slate-400">No account needed. <Link href="/about" className="underline hover:text-slate-600">About BabyBites</Link></p>
       </section>
     </main>

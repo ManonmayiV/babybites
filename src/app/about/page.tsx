@@ -47,7 +47,7 @@ export default function AboutPage() {
           <h2 className="text-2xl font-bold text-slate-900 mb-6">Key Features</h2>
           <div className="grid sm:grid-cols-2 gap-6">
             {[
-              { icon: '🚫', title: 'Allergy Filtering', desc: 'Filter by the FDA Top 9 allergens. We hide venues that can\'t safely feed your child.' },
+              { icon: '🚫', title: 'Allergy Filtering', desc: 'Pick from the 9 major allergens. We highlight stops that report options free of them.' },
               { icon: '👶', title: 'Age-Appropriate Results', desc: 'Whether your baby needs purees or your toddler wants finger foods, we match the right stops.' },
               { icon: '🍽️', title: 'Multiple Venue Types', desc: 'Restaurants, fuel stations, hotels, rest stops, grocery stores, and pharmacies — all in one search.' },
               { icon: '✅', title: 'Parent Verified', desc: 'Real parents confirm allergy info, facilities, and baby-friendliness at each venue.' },
